@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
+<title>Детский терминал</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Терминал">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=Rubik:wght@500;700&display=swap">
+<style>
+/* Layout: one-screen toy — the PIN pad device centered, a draggable bank card beneath it. Single dark-on-blue look in both themes. */
+:root {
+  --room: #cfe3f2;
+  --room-2: #a9c9e3;
+  --body: #2a2c30;
+  --body-edge: #17181b;
+  --lcd: #b9c7a4;
+  --lcd-ink: #1c2417;
+  --lcd-dim: rgba(28,36,23,.18);
+  --key: #eceeea;
+  --key-ink: #4a4d52;
+  --key-shadow: #a7aaa6;
+  --red: #d8262f;
+  --yellow: #f2c200;
+  --green: #2fa83c;
+  --led-off: #3d4046;
+  --led-on: #4dff6a;
+  --card-a: #ff8a3d;
+  --card-b: #e0336b;
+  --ok: #1f9d3a;
+  --f-lcd: "VT323", ui-monospace, Menlo, monospace;
+  --f-ui: "Rubik", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body {
+  background: radial-gradient(120% 80% at 50% 0%, var(--room), var(--room-2));
+  font-family: var(--f-ui);
+  color: var(--body-edge);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.stage {
+  height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px;
+}
+.device {
+  --w: min(340px, 47vh, calc(100vw - 32px));
+  width: var(--w);
+  background: linear-gradient(180deg, #34373c, var(--body) 30%, #232528);
+  border-radius: calc(var(--w) * .07);
+  padding: calc(var(--w) * .05) calc(var(--w) * .07) calc(var(--w) * .08);
+  box-shadow: 0 2px 0 #44474d inset, 0 -3px 0 var(--body-edge) inset, 0 18px 40px rgba(20,40,70,.35);
+  display: flex; flex-direction: column; gap: calc(var(--w) * .045);
+  box-sizing: border-box;
+}
+.leds { display: flex; justify-content: space-between; padding: 0 6%; }
+.led {
+  width: 9%; height: calc(var(--w) * .02); border-radius: 99px;
+  background: var(--led-off);
+  box-shadow: 0 1px 0 rgba(255,255,255,.08);
+  transition: background .08s, box-shadow .08s;
+}
+.led.on { background: var(--led-on); box-shadow: 0 0 10px var(--led-on), 0 0 2px #fff inset; }
+.led.blink { animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { background: var(--led-on); box-shadow: 0 0 10px var(--led-on); } }
+
+.screen {
+  background: var(--lcd);
+  border: calc(var(--w) * .02) solid #111214;
+  border-radius: 6px;
+  aspect-ratio: 2.9 / 1;
+  padding: 4% 5%;
+  box-sizing: border-box;
+  display: grid; grid-template-rows: auto 1fr 1fr;
+  font-family: var(--f-lcd);
+  color: var(--lcd-ink);
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.25);
+  overflow: hidden;
+  transition: background .3s;
+}
+.screen.off { background: #6f7865; }
+.screen.off > * { visibility: hidden; }
+.status { display: flex; justify-content: space-between; font-size: calc(var(--w) * .05); line-height: 1; }
+.batt { display: inline-block; width: 1.3em; height: .65em; border: 2px solid currentColor; position: relative; margin-top: .1em; }
+.batt::before { content: ""; position: absolute; inset: 1px 3px 1px 1px; background: currentColor; }
+.batt::after { content: ""; position: absolute; right: -5px; top: 25%; width: 3px; height: 50%; background: currentColor; }
+.line1, .line2 { display: flex; align-items: center; white-space: nowrap; overflow: hidden; line-height: 1; }
+.line1 { font-size: calc(var(--w) * .075); }
+.line2 { font-size: calc(var(--w) * .11); justify-content: flex-end; }
+.line2.center { justify-content: center; }
+.cursor { animation: blink2 1s steps(1) infinite; }
+@keyframes blink2 { 50% { opacity: 0; } }
+
+.reader {
+  align-self: center;
+  width: 46%; aspect-ratio: 1.75 / 1;
+  border-radius: 50%;
+  background: #111214;
+  border: none; padding: 0; cursor: pointer;
+  display: grid; place-items: center;
+  box-shadow: 0 1px 0 #44474d;
+  position: relative;
+}
+.reader svg { width: 70%; height: auto; }
+.reader.waiting::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%;
+  border: 3px solid var(--led-on);
+  animation: pulse 1.2s ease-out infinite;
+}
+@keyframes pulse { from { opacity: .9; transform: scale(.95); } to { opacity: 0; transform: scale(1.18); } }
+.reader.hot { box-shadow: 0 0 0 4px var(--led-on); }
+
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--w) * .04) calc(var(--w) * .035); }
+.key {
+  aspect-ratio: 1.1 / 1;
+  border: none; border-radius: 18%;
+  background: linear-gradient(180deg, #fbfcfa, var(--key));
+  color: var(--key-ink);
+  font-family: var(--f-ui); font-weight: 500;
+  font-size: calc(var(--w) * .085);
+  box-shadow: 0 4px 0 var(--key-shadow), 0 6px 8px rgba(0,0,0,.35);
+  cursor: pointer;
+  display: grid; place-items: center;
+  padding: 0;
+  transition: transform .05s, box-shadow .05s;
+  -webkit-tap-highlight-color: transparent;
+}
+.key svg { width: 42%; height: auto; }
+.key.down, .key:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--key-shadow), 0 2px 3px rgba(0,0,0,.35); }
+.key:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+.card {
+  width: min(62%, 210px, 26vh);
+  aspect-ratio: 1.586 / 1;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--card-a), var(--card-b));
+  color: #fff;
+  position: relative;
+  box-shadow: 0 8px 18px rgba(80,20,50,.35);
+  cursor: grab;
+  touch-action: none;
+  padding: 7% 8%;
+  box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: space-between;
+  font-family: var(--f-ui);
+  flex: none;
+  min-height: 0; overflow: hidden;
+  z-index: 5;
+}
+.card.dragging { cursor: grabbing; box-shadow: 0 18px 30px rgba(80,20,50,.4); }
+.card.back { transition: transform .35s cubic-bezier(.2,1.4,.4,1); }
+.card .chip { width: 18%; aspect-ratio: 1.3/1; border-radius: 4px; background: linear-gradient(135deg, #f5dc8a, #c9a14a); }
+.card .num { font-size: clamp(9px, 3vw, 13px); letter-spacing: .06em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.card .name { font-size: clamp(9px, 2.6vw, 11px); letter-spacing: .1em; text-transform: uppercase; opacity: .9; }
+.card .wave { position: absolute; right: 8%; top: 9%; width: 13%; opacity: .9; }
+.tokassa {
+  font-family: var(--f-ui); font-weight: 700; font-size: 16px; color: #fff; text-decoration: none;
+  background: #22a447; padding: 8px 18px; border-radius: 99px; box-shadow: 0 3px 0 #157532;
+  border: none; cursor: pointer; flex: none;
+}
+.hint { font-size: 14px; color: #2b4a66; text-align: center; min-height: 1.2em; }
+
+.paid {
+  position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 20;
+}
+.paid div {
+  background: var(--ok); color: #fff; font-family: var(--f-ui); font-weight: 700;
+  font-size: clamp(30px, 10vw, 54px);
+  padding: .35em .8em; border-radius: 22px;
+  box-shadow: 0 16px 40px rgba(0,60,20,.4);
+  transform: scale(.4) rotate(-6deg); opacity: 0;
+  display: flex; align-items: center; gap: .3em;
+}
+.paid.show div { animation: pop 2.6s cubic-bezier(.2,1.5,.4,1) forwards; }
+@keyframes pop {
+  0% { transform: scale(.4) rotate(-6deg); opacity: 0; }
+  12% { transform: scale(1.05) rotate(-3deg); opacity: 1; }
+  80% { transform: scale(1) rotate(-3deg); opacity: 1; }
+  100% { transform: scale(.9) rotate(-3deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader.waiting::after, .led.blink, .cursor { animation: none; }
+  .paid.show div { animation-duration: 2.6s; animation-timing-function: steps(1); }
+}
+</style>
+
+<div class="stage">
+  <div class="device" id="device">
+    <div class="leds">
+      <span class="led" id="led0"></span><span class="led" id="led1"></span><span class="led" id="led2"></span><span class="led" id="led3"></span>
+    </div>
+    <div class="screen" id="screen">
+      <div class="status"><span id="clock">12:00</span><span class="batt" aria-label="батарея"></span></div>
+      <div class="line1" id="l1"></div>
+      <div class="line2" id="l2"></div>
+    </div>
+    <button class="reader" id="reader" aria-label="Приложить карту">
+      <svg viewBox="0 0 100 56" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="5">
+        <path d="M22 18 q6 10 0 20"/><path d="M31 12 q10 16 0 32"/><path d="M40 6 q14 22 0 44"/>
+        <rect x="55" y="10" width="30" height="20" rx="3" transform="rotate(20 70 20)" stroke-width="4"/>
+        <path d="M60 52 l10-14 q4-4 8 0 l10 10" stroke-width="4"/>
+      </svg>
+    </button>
+    <div class="keys" id="keys">
+      <button class="key" data-k="1" id="k1">1</button>
+      <button class="key" data-k="2" id="k2">2</button>
+      <button class="key" data-k="3" id="k3">3</button>
+      <button class="key" data-k="power" id="kpower" aria-label="Включить или выключить">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+      </button>
+      <button class="key" data-k="4" id="k4">4</button>
+      <button class="key" data-k="5" id="k5">5</button>
+      <button class="key" data-k="6" id="k6">6</button>
+      <button class="key" data-k="up" id="kup" aria-label="Больше на 10">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 18 L12 6 L20 18 Z"/></svg>
+      </button>
+      <button class="key" data-k="7" id="k7">7</button>
+      <button class="key" data-k="8" id="k8">8</button>
+      <button class="key" data-k="9" id="k9">9</button>
+      <button class="key" data-k="down" id="kdown" aria-label="Меньше на 10">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 6 L12 18 L20 6 Z"/></svg>
+      </button>
+      <button class="key" data-k="cancel" id="kcancel" aria-label="Отмена">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="3.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <button class="key" data-k="0" id="k0">0</button>
+      <button class="key" data-k="back" id="kback" aria-label="Стереть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <button class="key" data-k="ok" id="kok" aria-label="Подтвердить">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" id="card" aria-label="Банковская карта — перетащи на терминал">
+    <svg class="wave" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M7 6q3 6 0 12"/><path d="M12 3q5 9 0 18"/><path d="M17 1q7 11 0 22" opacity=".7"/></svg>
+    <div class="chip"></div>
+    <div class="num">2200 7012 3456 7890</div>
+    <div class="name">Юный покупатель</div>
+  </div>
+  <div class="hint" id="hint"></div>
+</div>
+
+<div class="paid" id="paid"><div>
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>
+  Оплачено
+</div></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const screen = $("screen"), l1 = $("l1"), l2 = $("l2"), hint = $("hint");
+  const leds = [0,1,2,3].map(i => $("led" + i));
+  const reader = $("reader"), card = $("card"), paid = $("paid");
+
+  /* ---------- sound ---------- */
+  let ctx = null;
+  function audio() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function beep(freq, ms, when = 0, vol = 0.18, type = "square") {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + when;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.005);
+    g.gain.setValueAtTime(vol, t + ms / 1000 - 0.02);
+    g.gain.linearRampToValueAtTime(0, t + ms / 1000);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + ms / 1000 + 0.02);
+  }
+  const sClick = () => beep(1900, 45, 0, 0.1);
+  const sPiip = () => beep(2300, 750, 0, 0.2);           // длинное «пииип»
+  const sError = () => { beep(420, 160); beep(420, 160, 0.22); };
+  const sTap = () => beep(2300, 90, 0, 0.14);
+
+  /* ---------- state ---------- */
+  let state = "idle";       // off | idle | card | reading | pin | process | done | msg
+  let amount = "";
+  let pin = "";
+  let timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+  const PIN_FROM = 1000;
+
+  const money = s => (s ? Number(s).toLocaleString("ru-RU") : "0") + " ₽";
+  function setLeds(n, blinkFirst) {
+    leds.forEach((l, i) => { l.classList.toggle("on", i < n); l.classList.remove("blink"); });
+    if (blinkFirst) leds[0].classList.add("blink");
+  }
+  function show(a, b, center, cursor) {
+    l1.textContent = a;
+    l2.className = "line2" + (center ? " center" : "");
+    l2.innerHTML = "";
+    l2.append(document.createTextNode(b));
+    if (cursor) { const c = document.createElement("span"); c.className = "cursor"; c.textContent = "_"; l2.append(c); }
+    fit(l1); fit(l2);
+  }
+  // shrink a screen line until its text fits the LCD
+  function fit(el) {
+    el.style.fontSize = "";
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && size > 8) { size -= 1; el.style.fontSize = size + "px"; }
+  }
+  try { document.fonts.ready.then(() => { fit(l1); fit(l2); }); } catch (e) {}
+  window.addEventListener("resize", () => { fit(l1); fit(l2); });
+
+  function render() {
+    reader.classList.toggle("waiting", state === "card");
+    screen.classList.toggle("off", state === "off");
+    switch (state) {
+      case "off": setLeds(0); hint.textContent = "Нажми кнопку питания"; break;
+      case "idle":
+        setLeds(0);
+        show("Сумма:", money(amount), false, true);
+        hint.textContent = amount ? "Нажми зелёную ✓" : "Набери сумму на кнопках";
+        break;
+      case "card":
+        setLeds(0, true);
+        show("К оплате " + money(amount), "Приложите карту", true);
+        hint.textContent = "Приложи карту к терминалу";
+        break;
+      case "pin":
+        setLeds(4);
+        show("Введите PIN:", "*".repeat(pin.length), true, pin.length < 4);
+        hint.textContent = pin.length < 4 ? "Придумай 4 цифры" : "Нажми зелёную ✓";
+        break;
+    }
+  }
+
+  function goIdle() { clearTimers(); state = "idle"; amount = ""; pin = ""; render(); }
+
+  function message(a, b, ms, after) {
+    clearTimers(); state = "msg"; reader.classList.remove("waiting");
+    show(a, b, true); hint.textContent = "";
+    later(after || goIdle, ms);
+  }
+
+  function tapCard() {
+    if (state !== "card") { if (state === "idle" || state === "off") { sError(); } return; }
+    clearTimers();
+    state = "reading"; reader.classList.remove("waiting");
+    show("Чтение карты", "Не убирайте", true); hint.textContent = "";
+    sTap();
+    [0,1,2,3].forEach(i => later(() => setLeds(i + 1), 120 * (i + 1)));
+    later(() => {
+      if (Number(amount) >= PIN_FROM) { state = "pin"; pin = ""; sClick(); render(); }
+      else process();
+    }, 650);
+  }
+
+  function process() {
+    clearTimers();
+    state = "process"; setLeds(4);
+    let dots = 0;
+    show("Связь с банком", "", true);
+    const tick = () => { dots = (dots + 1) % 4; show("Связь с банком", ".".repeat(dots) || " ", true); };
+    [1,2,3,4,5].forEach(i => later(tick, i * 300));
+    later(approve, 1700);
+  }
+
+  function approve() {
+    state = "done";
+    sPiip();
+    setLeds(4);
+    show(money(amount), "ОПЛАЧЕНО", true);
+    hint.textContent = "Спасибо за покупку!";
+    paid.classList.remove("show"); void paid.offsetWidth; paid.classList.add("show");
+    try { navigator.vibrate && navigator.vibrate(300); } catch (e) {}
+    later(goIdle, 3500);
+  }
+
+  function press(k) {
+    audio();
+    if (k === "power") {
+      sClick();
+      clearTimers();
+      if (state === "off") { state = "idle"; amount = ""; message("Добрый день!", "Включено", 900); }
+      else { state = "off"; render(); }
+      return;
+    }
+    if (state === "off") return;
+    sClick();
+    const digit = /^\d$/.test(k);
+
+    if (k === "cancel") {
+      if (state === "idle" && !amount) return;
+      if (state === "done") return goIdle();
+      sError();
+      return message("Операция", "ОТМЕНЕНА", 1300);
+    }
+
+    if (state === "idle") {
+      if (digit) { if (amount.length < 6 && !(amount === "" && k === "0")) amount += k; }
+      else if (k === "back") amount = amount.slice(0, -1);
+      else if (k === "up") amount = String(Math.min(999999, Number(amount || 0) + 10));
+      else if (k === "down") { const v = Math.max(0, Number(amount || 0) - 10); amount = v ? String(v) : ""; }
+      else if (k === "ok") { if (amount) state = "card"; else sError(); }
+      render();
+    } else if (state === "pin") {
+      if (digit && pin.length < 4) pin += k;
+      else if (k === "back") pin = pin.slice(0, -1);
+      else if (k === "ok") { if (pin.length === 4) return process(); sError(); }
+      render();
+    } else if (state === "done") {
+      goIdle();
+    }
+  }
+
+  /* ---------- keys ---------- */
+  document.querySelectorAll(".key").forEach(b => {
+    b.addEventListener("pointerdown", e => { e.preventDefault(); b.classList.add("down"); press(b.dataset.k); });
+    const up = () => b.classList.remove("down");
+    b.addEventListener("pointerup", up); b.addEventListener("pointerleave", up); b.addEventListener("pointercancel", up);
+    b.addEventListener("click", e => { if (e.detail === 0) press(b.dataset.k); }); // keyboard Enter/Space
+  });
+  const keyMap = { Enter: "ok", Escape: "cancel", Backspace: "back", ArrowUp: "up", ArrowDown: "down" };
+  document.addEventListener("keydown", e => {
+    if (e.repeat) return;
+    const k = /^\d$/.test(e.key) ? e.key : keyMap[e.key];
+    if (!k) return;
+    e.preventDefault();
+    const btn = document.querySelector(`.key[data-k="${k}"]`);
+    if (btn) { btn.classList.add("down"); setTimeout(() => btn.classList.remove("down"), 120); }
+    press(k);
+  });
+
+  reader.addEventListener("click", () => { audio(); tapCard(); });
+
+  /* ---------- draggable card ---------- */
+  let drag = null;
+  card.addEventListener("pointerdown", e => {
+    audio();
+    card.setPointerCapture(e.pointerId);
+    card.classList.remove("back"); card.classList.add("dragging");
+    drag = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  card.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
+    card.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 25}deg)`;
+    reader.classList.toggle("hot", overReader());
+    if (overReader() && state === "card") { endDrag(); tapCard(); }
+  });
+  function overReader() {
+    const a = card.getBoundingClientRect(), b = reader.getBoundingClientRect();
+    const cx = a.left + a.width / 2, cy = a.top + a.height * .35;
+    return cx > b.left - 20 && cx < b.right + 20 && cy > b.top - 30 && cy < b.bottom + 30;
+  }
+  function endDrag() {
+    if (!drag) return;
+    drag = null;
+    reader.classList.remove("hot");
+    card.classList.remove("dragging"); card.classList.add("back");
+    card.style.transform = "";
+  }
+  card.addEventListener("pointerup", () => {
+    const tap = drag && !drag.moved;
+    const over = drag && overReader();
+    endDrag();
+    if (tap || over) tapCard();
+  });
+  card.addEventListener("pointercancel", endDrag);
+
+  /* ---------- clock ---------- */
+  const clock = () => { const d = new Date(); $("clock").textContent = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); };
+  clock(); setInterval(clock, 10000);
+
+  /* ---------- link with the cash register (kassa.html) ---------- */
+  let fromKassa = false;
+  try {
+    const q = new URLSearchParams(location.search);
+    const s = q.get("sum");
+    if (s && /^\d{1,6}$/.test(s) && Number(s) > 0) {
+      amount = String(Number(s));
+      fromKassa = q.get("from") === "kassa";
+      state = "card";
+      history.replaceState(null, "", location.pathname);
+    }
+  } catch (e) {}
+  // the cash register shows this page inside itself; tell it when we are done
+  let embedded = false;
+  try { embedded = window.parent !== window; } catch (e) {}
+  const toKassa = paidOk => { try { parent.postMessage({ type: "terminal-done", paid: !!paidOk }, "*"); } catch (e) {} };
+  const baseGoIdle = goIdle;
+  goIdle = function () {
+    if (fromKassa && embedded) { const ok = state === "done"; clearTimers(); state = "idle"; toKassa(ok); return; }
+    baseGoIdle();
+  };
+  if (embedded) {
+    const a = document.createElement("button");
+    a.className = "tokassa"; a.textContent = "🛒 Касса";
+    a.addEventListener("click", () => { clearTimers(); toKassa(false); });
+    document.querySelector(".stage").append(a);
+  }
+
+  /* demo start: a sum already typed so the first screen shows what to do */
+  if (state !== "card") amount = "150";
+  render();
+})();
+</script>
+
+</html>
